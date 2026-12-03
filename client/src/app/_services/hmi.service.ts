@@ -13,6 +13,7 @@ import { TranslateService } from '@ngx-translate/core';
 import { BehaviorSubject, firstValueFrom } from 'rxjs';
 import { AuthService, UserProfile } from './auth.service';
 import { DeviceAdapterService } from '../device-adapter/device-adapter.service';
+import { BackendAdapterService } from './backend-adapter.service';
 import { HttpClient } from '@angular/common/http';
 
 @Injectable()
@@ -68,6 +69,7 @@ export class HmiService {
         private translateService: TranslateService,
         private authService: AuthService,
         private deviceAdapaterService: DeviceAdapterService,
+        private backendAdapterService: BackendAdapterService,
         private http: HttpClient,
         private toastr: ToastrService) {
 
@@ -193,6 +195,11 @@ export class HmiService {
      * Init the socket and subsribe to device status and signal value change
      */
     public initSocket(token: string = null) {
+        this.onServerConnection$.next(true);
+        if (!this.bridge && this.backendAdapterService) {
+            this.initClient(this.backendAdapterService);
+        }
+        if (Boolean(true)) { return; }
         // check to init socket io
         if (!environment.serverEnabled) {
             return;

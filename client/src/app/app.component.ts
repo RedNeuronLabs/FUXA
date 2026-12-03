@@ -51,7 +51,7 @@ export class AppComponent implements OnInit, AfterViewInit, OnDestroy {
 
 	ngOnInit() {
 		console.log(`FUXA v${environment.version}`);
-		this.heartbeatService.startHeartbeatPolling();
+		// heartbeat disabled (serverless adapter)
 
 		// capture events for the token refresh
 		const activity$ = merge(
@@ -63,20 +63,7 @@ export class AppComponent implements OnInit, AfterViewInit, OnDestroy {
 		).subscribe(() => this.heartbeatService.setActivity(true));
 
 
-		this.serverErrorBanner$ = combineLatest([
-			this.hmiService.onServerConnection$,
-			this.authService.currentUser$
-		]).pipe(
-			switchMap(([connectionStatus, userProfile]) =>
-				merge(
-					of(false),
-					timer(35000).pipe(map(() => (this.securityEnabled && !userProfile) ? false : true)),
-				).pipe (
-					startWith(false),
-				)
-			),
-			takeUntil(this.destroy$)
-		);
+		this.serverErrorBanner$ = of(false);
 	}
 
 	ngAfterViewInit() {
@@ -149,12 +136,12 @@ export class AppComponent implements OnInit, AfterViewInit, OnDestroy {
 	}
 
 	isHidden() {
-		const urlEnd = this.location.path();
-		if (!urlEnd || urlEnd.startsWith('/home') || urlEnd === '/lab' || this.isArViewRoute(urlEnd)) {
-			return true;
-		}
-		return false;
-	}
+        const urlEnd = this.location.path();
+        if (urlEnd.startsWith('/home') || urlEnd.startsWith('/view') || this.isArViewRoute(urlEnd)) {
+            return true;
+        }
+        return false;
+    }
 
 	getClass() {
 		const route = this.location.path();
@@ -167,13 +154,7 @@ export class AppComponent implements OnInit, AfterViewInit, OnDestroy {
 		return (this.isHidden()) ? 'work-home' : 'work-editor';
 	}
 
-    showDevNavigation() {
-        const route = this.location.path();
-        if (route.startsWith('/view') || this.isArViewRoute(route)) {
-            return false;
-        }
-        return this.showdev;
-    }
+    showDevNavigation() { return false; }
 
     private isArViewRoute(route: string): boolean {
         return route === '/ar' || route.startsWith('/ar?');

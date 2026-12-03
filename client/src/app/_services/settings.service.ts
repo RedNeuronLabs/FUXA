@@ -33,11 +33,9 @@ export class SettingsService {
 		// the lang to use, if the lang isn't available, it will use the current loader to get them
 		this.fuxaLanguage.use('en');
         // to load saved settings
-        if (environment.serverEnabled) {
-            this.refreshSettings().subscribe({
-                error: error => console.error('settings.service err: ' + error)
-            });
-        }
+        this.appSettings.hideEditorOnboarding = true;
+        this.appSettings.secureEnabled = false;
+        this.loaded$.next(true);
         // this.setLanguage(this.appSettings.language);
     }
 

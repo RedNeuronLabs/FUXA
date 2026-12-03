@@ -63,6 +63,7 @@ import { DiagnoseService } from './_services/diagnose.service';
 import { ScriptService } from './_services/script.service';
 import { ResourcesService } from './_services/resources.service';
 import { ResWebApiService } from './_services/rcgi/reswebapi.service';
+import { BackendAdapterService } from './_services/backend-adapter.service';
 import { ResDemoService } from './_services/rcgi/resdemo.service';
 import { ResClientService } from './_services/rcgi/resclient.service';
 import { ProjectService } from './_services/project.service';
@@ -486,7 +487,8 @@ export const myCustomTooltipDefaults: MatTooltipDefaultOptions = {
         FrameworkModule], providers: [
         // providersResourceService,
         ResClientService,
-        ResWebApiService,
+        BackendAdapterService,
+        { provide: ResWebApiService, useExisting: BackendAdapterService },
         ResDemoService,
         HmiService,
         RcgiService,
@@ -532,9 +534,9 @@ export class AppModule {
         iconReg: MatIconRegistry,
         sanitizer: DomSanitizer
     ) {
-        iconReg.addSvgIcon('group', sanitizer.bypassSecurityTrustResourceUrl('/assets/images/group.svg'));
-        iconReg.addSvgIcon('to_bottom', sanitizer.bypassSecurityTrustResourceUrl('/assets/images/to-bottom.svg'));
-        iconReg.addSvgIcon('to_top', sanitizer.bypassSecurityTrustResourceUrl('/assets/images/to-top.svg'));
-        iconReg.addSvgIcon('nodered-flows', sanitizer.bypassSecurityTrustResourceUrl('/assets/images/nodered-icon.svg'));
+        iconReg.addSvgIcon('group', sanitizer.bypassSecurityTrustResourceUrl('assets/images/group.svg'));
+        iconReg.addSvgIcon('to_bottom', sanitizer.bypassSecurityTrustResourceUrl('assets/images/to-bottom.svg'));
+        iconReg.addSvgIcon('to_top', sanitizer.bypassSecurityTrustResourceUrl('assets/images/to-top.svg'));
+        iconReg.addSvgIcon('nodered-flows', sanitizer.bypassSecurityTrustResourceUrl('assets/images/nodered-icon.svg'));
     }
 }

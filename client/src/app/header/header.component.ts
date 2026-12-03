@@ -32,7 +32,7 @@ export class HeaderComponent implements AfterViewInit, OnDestroy {
     @ViewChild('fileImportInput', {static: false}) fileImportInput: any;
 
     darkTheme = true;
-    editorMode = false;
+    editorMode = true;
     saveFromEditor = false;
     private subscriptionShowHelp: Subscription;
     private subscriptionLoad: Subscription;
@@ -47,7 +47,7 @@ export class HeaderComponent implements AfterViewInit, OnDestroy {
             filter(val => val instanceof NavigationEnd),
         ).subscribe((routeKey: NavigationEnd) => {
             const urlWithoutParams = routeKey.url.split('?')[0];
-            this.editorMode = editorModeRouteKey.includes(urlWithoutParams) ? true : false;
+            this.editorMode = (!urlWithoutParams || urlWithoutParams === '/' || urlWithoutParams.startsWith('/editor'));
             this.saveFromEditor = saveFromEditorRouteKey.includes(urlWithoutParams) ? true : false;
             if (this.router.url.indexOf(DEVICE_READONLY) >= 0) {
                 this.editorMode = false;

@@ -1,6 +1,6 @@
 import { Injectable } from '@angular/core';
 import { HttpClient, HttpHeaders } from '@angular/common/http';
-import { Observable } from 'rxjs';
+import { Observable, of } from 'rxjs';
 
 import { EndPointApi } from '../_helpers/endpointapi';
 import { ResourceItem, Resources, ResourceType } from '../_models/resources';
@@ -14,10 +14,8 @@ export class ResourcesService {
 
     constructor(private http: HttpClient) { }
 
-    getResources(type: ResourceType): Observable<Resources> {
-        let header = new HttpHeaders({ 'Content-Type': 'application/json' });
-        let params = { type: type };
-        return this.http.get<Resources>(this.endPointConfig + '/api/resources/' + type, { headers: header, params: params });
+    getResources(_type: ResourceType): Observable<Resources> {
+        return of({ groups: [] } as any);
     }
 
     removeWidget(widget: ResourceItem): Observable<any> {
