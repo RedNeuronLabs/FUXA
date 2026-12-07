@@ -41,6 +41,8 @@ export class BackendAdapterService implements ResourceStorageService, OnDestroy 
     private lastSavedHash = '';
     private canvasObserver: MutationObserver | null = null;
     private messageListener: ((event: MessageEvent) => void) | null = null;
+    private deviceValuesTimer: ReturnType<typeof setInterval> | null = null;
+    private deviceValuesRequestInFlight = false;
 
     constructor(
         private http: HttpClient,
@@ -57,6 +59,10 @@ export class BackendAdapterService implements ResourceStorageService, OnDestroy 
     }
 
     ngOnDestroy(): void {
+        if (this.deviceValuesTimer) {
+            clearInterval(this.deviceValuesTimer);
+            this.deviceValuesTimer = null;
+        }
         if (this.messageListener && typeof window !== 'undefined') {
             window.removeEventListener('message', this.messageListener);
         }
@@ -484,6 +490,18 @@ export class BackendAdapterService implements ResourceStorageService, OnDestroy 
         if (!id || !this.onDeviceValues) {
             return;
         }
+        if (!this.deviceValuesTimer) {
+            this.deviceValuesTimer = setInterval(() => this.fetchDeviceValuesOnce(), 3000);
+        }
+        this.fetchDeviceValuesOnce();
+    }
+
+    private fetchDeviceValuesOnce(): void {
+        const id = this.getActiveDeviceId();
+        if (!id || !this.onDeviceValues || this.deviceValuesRequestInFlight) {
+            return;
+        }
+        this.deviceValuesRequestInFlight = true;
         this.http
             .get<any>(`${this.endPointConfig}/api/device/${encodeURIComponent(id)}/hmi`, {
                 headers: this.buildHeaders('read'),
@@ -504,8 +522,11 @@ export class BackendAdapterService implements ResourceStorageService, OnDestroy 
                     if (vars.length > 0) {
                         this.onDeviceValues?.(vars);
                     }
+                    this.deviceValuesRequestInFlight = false;
                 },
-                error: () => {}
+                error: () => {
+                    this.deviceValuesRequestInFlight = false;
+                }
             });
     }
 

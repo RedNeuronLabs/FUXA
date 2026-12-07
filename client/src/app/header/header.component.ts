@@ -50,7 +50,7 @@ export class HeaderComponent implements AfterViewInit, OnDestroy {
             this.editorMode = (!urlWithoutParams || urlWithoutParams === '/' || urlWithoutParams.startsWith('/editor'));
             this.saveFromEditor = saveFromEditorRouteKey.includes(urlWithoutParams) ? true : false;
             if (this.router.url.indexOf(DEVICE_READONLY) >= 0) {
-                this.editorMode = false;
+                this.editorMode = true;
             }
         });
 
@@ -66,7 +66,7 @@ export class HeaderComponent implements AfterViewInit, OnDestroy {
         //                         this.router.url.indexOf('scripts') >= 0 || this.router.url.indexOf('reports') >= 0) ? true : false;
 
         //     if (this.router.url.indexOf(DEVICE_READONLY) >= 0) {
-        //         this.editorMode = false;
+        //         this.editorMode = true;
         //     }
         // });
         this.themeService.setTheme(this.projectService.getLayoutTheme());
