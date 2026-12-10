@@ -1,8 +1,8 @@
-<div style="width: 800px;height: 890px; position: relative" class="dialog-mdsd-main">
+<div class="dialog-mdsd-main">
     <h1 mat-dialog-title class="dialog-title" mat-dialog-draggable>{{'editor.controls-bag-settings' | translate}}</h1>
     <mat-icon (click)="onNoClick()" class="dialog-close-btn">clear</mat-icon>
     <div mat-dialog-content class="dialog-mdsd-content">
-        <div style="display: block; width: 660px">
+        <div class="gauge-header-fields">
             <div style="display: block;">
                 <div class="my-form-field">
                     <span>{{'gauges.property-name' | translate}}</span>
@@ -25,15 +25,18 @@
                 <flex-head [data]="data" [property]="property" #flexhead></flex-head>
             </div>
         </div>
-        <div style="width: 750px; height: 690px; position: relative">
+        <div class="gauge-settings-layout">
             <div style="display: block; height: 360px;">
                 <div class="gauge">
                     <div class="gauge-select">
-                        <div (click)="onGaugeChange(gaugeTypeEnum.Gauge)" class="btn-gauge btn-gauge-mat"
+                        <div role="button" tabindex="0" aria-label="Gauge design" title="Gauge"
+                            (click)="onGaugeChange(gaugeTypeEnum.Gauge)" class="btn-gauge btn-gauge-mat"
                             [ngStyle]="{'background-color': gaugeType === gaugeTypeEnum.Gauge ? 'transparent' : 'rgba(0,0,0,0.1)'}"></div>
-                        <div (click)="onGaugeChange(gaugeTypeEnum.Donut)" class="btn-gauge btn-gauge-donut"
+                        <div role="button" tabindex="0" aria-label="Donut design" title="Donut"
+                            (click)="onGaugeChange(gaugeTypeEnum.Donut)" class="btn-gauge btn-gauge-donut"
                             [ngStyle]="{'background-color': gaugeType === gaugeTypeEnum.Donut ? 'transparent' : 'rgba(0,0,0,0.1)'}"></div>
-                        <div (click)="onGaugeChange(gaugeTypeEnum.Zones)" class="btn-gauge btn-gauge-zone"
+                        <div role="button" tabindex="0" aria-label="Zone design" title="Zones"
+                            (click)="onGaugeChange(gaugeTypeEnum.Zones)" class="btn-gauge btn-gauge-zone"
                             [ngStyle]="{'background-color': gaugeType === gaugeTypeEnum.Zones ? 'transparent' : 'rgba(0,0,0,0.1)'}"></div>
                     </div>
                     <div class="gauge-view">

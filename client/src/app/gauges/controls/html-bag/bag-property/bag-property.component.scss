@@ -1,4 +1,57 @@
 :host {
+    .dialog-mdsd-main {
+        width: min(960px, calc(100vw - 40px));
+        height: min(820px, calc(100vh - 48px));
+        max-height: calc(100vh - 48px);
+        display: flex;
+        flex-direction: column;
+        position: relative;
+    }
+
+    .dialog-mdsd-content {
+        flex: 1 1 auto;
+        min-height: 0;
+        max-height: none;
+        overflow: auto;
+        padding: 8px 20px 16px;
+        box-sizing: border-box;
+    }
+
+    .gauge-header-fields {
+        display: block;
+        width: 100%;
+        padding-bottom: 8px;
+        border-bottom: 1px solid var(--formSeparatorColor);
+    }
+
+    .gauge-header-fields > div:first-child {
+        width: 100% !important;
+    }
+
+    .gauge-settings-layout {
+        width: 100%;
+        height: auto;
+        min-height: 560px;
+        position: relative;
+        padding-top: 12px;
+        box-sizing: border-box;
+    }
+
+    .gauge-settings-layout > div {
+        width: 100% !important;
+        height: auto !important;
+        min-height: 360px;
+    }
+
+    .dialog-action {
+        flex: 0 0 auto;
+        justify-content: flex-end;
+        gap: 8px;
+        padding: 12px 20px 16px;
+        margin: 0;
+        border-top: 1px solid var(--formSeparatorColor);
+    }
+
     .slider {
         display: inline-block;
         width: 100px;
@@ -34,20 +87,36 @@
         width: 50px;
         height: 38px;
         border: 1px solid var(--formSeparatorColor);
+        border-radius: 5px 5px 0 0;
+        background-color: var(--formBackgroundColor, #f5f7fb);
+        background-position: center;
+        background-repeat: no-repeat;
+        cursor: pointer;
+        transition: background-color 120ms ease, border-color 120ms ease, transform 120ms ease;
+    }
+
+    .btn-gauge:hover {
+        border-color: var(--primaryColor, #2196f3);
+        transform: translateY(-1px);
+    }
+
+    .btn-gauge:focus-visible {
+        outline: 2px solid var(--primaryColor, #2196f3);
+        outline-offset: 2px;
     }
 
     .btn-gauge-mat {
-        background: url('/assets/images/gauge-mat.png') no-repeat center center;
+        background-image: url('../../../../../assets/images/gauge-mat.png');
         background-size: 45px 30px;
     }
 
     .btn-gauge-donut {
-        background: url('/assets/images/gauge-donut.png') no-repeat center center;
+        background-image: url('../../../../../assets/images/gauge-donut.png');
         background-size: 52px 28px;
     }
 
     .btn-gauge-zone {
-        background: url('/assets/images/gauge-zone.png') no-repeat center center;
+        background-image: url('../../../../../assets/images/gauge-zone.png');
         background-size: 45px 30px;
     }
 
@@ -105,6 +174,45 @@
     }
 
     .dialog-action {
-        bottom: 35px;
+        bottom: auto;
+    }
+
+    @media (max-width: 760px) {
+        .dialog-mdsd-main {
+            width: calc(100vw - 24px);
+            height: calc(100vh - 24px);
+            max-height: calc(100vh - 24px);
+        }
+
+        .gauge {
+            position: relative;
+            top: auto;
+            width: 100%;
+            height: 300px;
+            padding: 12px 0 0;
+        }
+
+        .gauge-select,
+        .gauge-view {
+            margin-left: auto;
+            margin-right: auto;
+        }
+
+        .toolbox-det,
+        .toolbox-right {
+            position: relative;
+            inset: auto;
+            width: 100%;
+            height: auto;
+        }
+
+        .toolbox-left {
+            width: 100%;
+        }
+
+        .toolbox {
+            position: relative;
+            height: auto;
+        }
     }
 }

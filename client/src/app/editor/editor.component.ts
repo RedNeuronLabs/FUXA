@@ -1758,6 +1758,16 @@ export class EditorComponent implements OnInit, AfterViewInit, OnDestroy {
         return;
         this.onboardingWizardHandled = true;
         return;
+        this.onboardingWizardHandled = true;
+        return;
+        this.onboardingWizardHandled = true;
+        return;
+        this.onboardingWizardHandled = true;
+        return;
+        this.onboardingWizardHandled = true;
+        return;
+        this.onboardingWizardHandled = true;
+        return;
         if (this.onboardingWizardHandled || this.onboardingWizardOpened ||
             this.settingsService.getSettings()?.hideEditorOnboarding ||
             this.settingsService.getSettings()?.secureEnabled) {

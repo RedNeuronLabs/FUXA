@@ -41,8 +41,12 @@ export class BackendAdapterService implements ResourceStorageService, OnDestroy 
     private lastSavedHash = '';
     private canvasObserver: MutationObserver | null = null;
     private messageListener: ((event: MessageEvent) => void) | null = null;
-    private deviceValuesTimer: ReturnType<typeof setInterval> | null = null;
-    private deviceValuesRequestInFlight = false;
+    private hmiStreamSocket: WebSocket | null = null;
+    private hmiStreamReconnectTimer: ReturnType<typeof setTimeout> | null = null;
+    private hmiStreamReconnectAttempt = 0;
+    private hmiStreamDeviceId = '';
+    private hmiStreamDestroyed = false;
+    private pendingHmiValues = new Map<string, Variable>();
 
     constructor(
         private http: HttpClient,
@@ -52,6 +56,9 @@ export class BackendAdapterService implements ResourceStorageService, OnDestroy 
         this.deviceId = this.extractDeviceIdFromUrl();
         this.setupPostMessageBridge();
         this.observeCanvasMutations();
+        if (typeof window !== 'undefined' && window.location.pathname.endsWith('/view')) {
+            this.connectHmiStream(this.deviceId);
+        }
     }
 
     init(_bridge?: any): boolean {
@@ -59,10 +66,8 @@ export class BackendAdapterService implements ResourceStorageService, OnDestroy 
     }
 
     ngOnDestroy(): void {
-        if (this.deviceValuesTimer) {
-            clearInterval(this.deviceValuesTimer);
-            this.deviceValuesTimer = null;
-        }
+        this.hmiStreamDestroyed = true;
+        this.stopHmiStream();
         if (this.messageListener && typeof window !== 'undefined') {
             window.removeEventListener('message', this.messageListener);
         }
@@ -160,6 +165,7 @@ export class BackendAdapterService implements ResourceStorageService, OnDestroy 
             this.ngZone.run(() => {
                 if (msg.type === 'INIT_AUTH' && msg.payload) {
                     const prevDeviceId = this.deviceId;
+                    const prevToken = this.scopedToken;
                     if (typeof msg.payload.token === 'string' && msg.payload.token.trim()) {
                         this.scopedToken = msg.payload.token.trim();
                     }
@@ -168,6 +174,12 @@ export class BackendAdapterService implements ResourceStorageService, OnDestroy 
                     }
                     if (msg.payload.theme === 'light' || msg.payload.theme === 'dark') {
                         this.applyHostTheme(msg.payload.theme);
+                    }
+                    if (this.deviceId !== prevDeviceId || this.scopedToken !== prevToken) {
+                        this.stopHmiStream();
+                    }
+                    if (window.location.pathname.endsWith('/view')) {
+                        this.connectHmiStream(this.deviceId);
                     }
                     if (this.deviceId && this.deviceId !== prevDeviceId && this.onRefreshProject) {
                         this.onRefreshProject();
@@ -191,6 +203,97 @@ export class BackendAdapterService implements ResourceStorageService, OnDestroy 
     private applyHostTheme(theme: 'dark' | 'light'): void {
         const target = theme === 'light' ? ThemeService.ThemeType.Default : ThemeService.ThemeType.Dark;
         this.themeService.setTheme(target);
+    }
+
+    private connectHmiStream(deviceId: string): void {
+        if (this.hmiStreamDestroyed || typeof window === 'undefined' || !deviceId) return;
+        if (this.hmiStreamDeviceId !== deviceId) this.stopHmiStream();
+        if (this.hmiStreamSocket && this.hmiStreamSocket.readyState < WebSocket.CLOSING) return;
+        if (this.hmiStreamReconnectTimer) {
+            clearTimeout(this.hmiStreamReconnectTimer);
+            this.hmiStreamReconnectTimer = null;
+        }
+
+        const protocol = window.location.protocol === 'https:' ? 'wss:' : 'ws:';
+        const url = new URL(`${protocol}//${window.location.host}/api/device/${encodeURIComponent(deviceId)}/hmi/stream`);
+        const token = this.getAuthToken();
+        if (token) url.searchParams.set('token', token);
+
+        let socket: WebSocket;
+        try {
+            socket = new WebSocket(url.toString());
+        } catch {
+            this.scheduleHmiStreamReconnect(deviceId);
+            return;
+        }
+        this.hmiStreamSocket = socket;
+        this.hmiStreamDeviceId = deviceId;
+
+        socket.onopen = () => {
+            if (this.hmiStreamSocket === socket) this.hmiStreamReconnectAttempt = 0;
+        };
+        socket.onmessage = (event: MessageEvent) => {
+            if (this.hmiStreamSocket !== socket) return;
+            try {
+                const message = JSON.parse(String(event.data));
+                const values = Array.isArray(message?.values)
+                    ? message.values
+                    : (typeof message?.id === 'string' && Object.prototype.hasOwnProperty.call(message, 'v')
+                        ? [message]
+                        : []);
+                const variables: Variable[] = [];
+                for (const item of values) {
+                    if (!item || typeof item.id !== 'string' || item.v === undefined || item.v === null) continue;
+                    const variable = new Variable(item.id, null, null);
+                    variable.value = item.v;
+                    variable.timestamp = item.ts || item.timestamp || Date.now();
+                    variables.push(variable);
+                }
+                if (variables.length > 0) {
+                    this.ngZone.run(() => {
+                        if (this.onDeviceValues) {
+                            this.onDeviceValues(variables);
+                        } else {
+                            for (const variable of variables) this.pendingHmiValues.set(variable.id, variable);
+                        }
+                    });
+                }
+            } catch {
+                // Ignore ping frames and malformed messages.
+            }
+        };
+        socket.onerror = () => socket.close();
+        socket.onclose = () => {
+            if (this.hmiStreamSocket !== socket) return;
+            this.hmiStreamSocket = null;
+            this.scheduleHmiStreamReconnect(deviceId);
+        };
+    }
+
+    private scheduleHmiStreamReconnect(deviceId: string): void {
+        if (this.hmiStreamDestroyed || this.hmiStreamReconnectTimer) return;
+        const delay = Math.min(15000, 1000 * Math.pow(2, this.hmiStreamReconnectAttempt++));
+        this.hmiStreamReconnectTimer = setTimeout(() => {
+            this.hmiStreamReconnectTimer = null;
+            this.connectHmiStream(deviceId);
+        }, delay);
+    }
+
+    private stopHmiStream(): void {
+        if (this.hmiStreamReconnectTimer) {
+            clearTimeout(this.hmiStreamReconnectTimer);
+            this.hmiStreamReconnectTimer = null;
+        }
+        const socket = this.hmiStreamSocket;
+        this.hmiStreamSocket = null;
+        this.hmiStreamDeviceId = '';
+        if (socket) {
+            socket.onopen = null;
+            socket.onmessage = null;
+            socket.onerror = null;
+            socket.onclose = null;
+            socket.close(1000, 'hmi-view-disposed');
+        }
     }
 
     private postToParent(type: string, payload: Record<string, any>): void {
@@ -288,7 +391,7 @@ export class BackendAdapterService implements ResourceStorageService, OnDestroy 
             prj.server = fuxaServer;
         }
 
-        if (Array.isArray(tags) && tags.length > 0) {
+        if (Array.isArray(tags)) {
             const devKey = deviceId ? `device_${deviceId}` : 'device_bound';
             const dev = prj.devices[devKey] || new Device(devKey);
             dev.id = devKey;
@@ -297,11 +400,20 @@ export class BackendAdapterService implements ResourceStorageService, OnDestroy 
             dev.type = DeviceType.WebAPI;
             dev.polling = 3000;
             dev.property = { address: `/api/device/${deviceId}/hmi` };
-            dev.tags = dev.tags || {};
+            // Rebuild this device's tag map from the current backend response.
+            // Keeping tags from the saved FUXA project leaves removed/hidden
+            // component input tags visible in the Tag Selection dialog.
+            dev.tags = {};
 
             const initialValues: Variable[] = [];
             for (const raw of tags) {
                 if (!raw || !raw.id) {
+                    continue;
+                }
+                const tagName = String(raw.name || raw.label || '');
+                const tagId = String(raw.id);
+                if (/(?:^|[.:_-])input_\d+(?:$|[.:_-])/i.test(tagName)
+                    || /(?:^|[.:_-])input_\d+(?:$|[.:_-])/i.test(tagId)) {
                     continue;
                 }
                 const t = new Tag(String(raw.id));
@@ -490,18 +602,11 @@ export class BackendAdapterService implements ResourceStorageService, OnDestroy 
         if (!id || !this.onDeviceValues) {
             return;
         }
-        if (!this.deviceValuesTimer) {
-            this.deviceValuesTimer = setInterval(() => this.fetchDeviceValuesOnce(), 3000);
+        if (this.pendingHmiValues.size > 0) {
+            const pending = Array.from(this.pendingHmiValues.values());
+            this.pendingHmiValues.clear();
+            this.onDeviceValues(pending);
         }
-        this.fetchDeviceValuesOnce();
-    }
-
-    private fetchDeviceValuesOnce(): void {
-        const id = this.getActiveDeviceId();
-        if (!id || !this.onDeviceValues || this.deviceValuesRequestInFlight) {
-            return;
-        }
-        this.deviceValuesRequestInFlight = true;
         this.http
             .get<any>(`${this.endPointConfig}/api/device/${encodeURIComponent(id)}/hmi`, {
                 headers: this.buildHeaders('read'),
@@ -522,11 +627,8 @@ export class BackendAdapterService implements ResourceStorageService, OnDestroy 
                     if (vars.length > 0) {
                         this.onDeviceValues?.(vars);
                     }
-                    this.deviceValuesRequestInFlight = false;
                 },
-                error: () => {
-                    this.deviceValuesRequestInFlight = false;
-                }
+                error: () => {}
             });
     }
 
