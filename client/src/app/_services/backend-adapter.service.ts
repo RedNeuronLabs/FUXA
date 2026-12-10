@@ -215,7 +215,7 @@ export class BackendAdapterService implements ResourceStorageService, OnDestroy 
         }
 
         const protocol = window.location.protocol === 'https:' ? 'wss:' : 'ws:';
-        const url = new URL(`${protocol}//${window.location.host}/api/device/${encodeURIComponent(deviceId)}/hmi/stream`);
+        const url = new URL(`${protocol}//${window.location.host}/api/device/${encodeURIComponent(deviceId)}/hmi/ws`);
         const token = this.getAuthToken();
         if (token) url.searchParams.set('token', token);
 
@@ -230,23 +230,27 @@ export class BackendAdapterService implements ResourceStorageService, OnDestroy 
         this.hmiStreamDeviceId = deviceId;
 
         socket.onopen = () => {
+            console.info('[HMI adapter] browser socket connected', { device_id: deviceId });
             if (this.hmiStreamSocket === socket) this.hmiStreamReconnectAttempt = 0;
         };
         socket.onmessage = (event: MessageEvent) => {
             if (this.hmiStreamSocket !== socket) return;
             try {
                 const message = JSON.parse(String(event.data));
-                const values = Array.isArray(message?.values)
-                    ? message.values
-                    : (typeof message?.id === 'string' && Object.prototype.hasOwnProperty.call(message, 'v')
-                        ? [message]
-                        : []);
+                const values = Array.isArray(message?.values) ? message.values : [];
+                console.info('[HMI adapter] browser message received', {
+                    device_id: deviceId,
+                    message_device_id: message?.device_id,
+                    values_count: values.length
+                });
                 const variables: Variable[] = [];
                 for (const item of values) {
-                    if (!item || typeof item.id !== 'string' || item.v === undefined || item.v === null) continue;
+                    if (!item || typeof item.id !== 'string' || !item.id.trim()
+                        || !Object.prototype.hasOwnProperty.call(item, 'value')
+                        || item.value === undefined) continue;
                     const variable = new Variable(item.id, null, null);
-                    variable.value = item.v;
-                    variable.timestamp = item.ts || item.timestamp || Date.now();
+                    variable.value = item.value;
+                    variable.timestamp = message.timestamp || item.timestamp || item.ts || Date.now();
                     variables.push(variable);
                 }
                 if (variables.length > 0) {
@@ -258,7 +262,11 @@ export class BackendAdapterService implements ResourceStorageService, OnDestroy 
                         }
                     });
                 }
-            } catch {
+            } catch (error) {
+                console.warn('[HMI adapter] browser message parse failed', {
+                    device_id: deviceId,
+                    message: error instanceof Error ? error.message : String(error)
+                });
                 // Ignore ping frames and malformed messages.
             }
         };
